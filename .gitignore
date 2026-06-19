@@ -1,0 +1,9 @@
+# build artifacts
+demo/payload
+
+# runtime artifacts (created by scripts under /tmp)
+/tmp/md-*
+
+# editor noise
+*.swp
+.DS_Store
