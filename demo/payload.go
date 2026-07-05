@@ -1,6 +1,11 @@
 // payload.go — the program that runs INSIDE the container.
 // It exists to make isolation visible: hostname, PID, UID, and filesystem
 // should all look different from the host's view of the same things.
+//
+// The container rootfs (set up by scripts/phase1.sh) has only `bin/payload`
+// and `etc/hostname` — no /usr. So this binary must own its own /proc mount
+// before it can prove PID 1. golang.org/x/sys/unix gives us mount(2) without
+// pulling in libmount.
 package main
 
 import (
@@ -8,9 +13,17 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+
+	"golang.org/x/sys/unix"
 )
 
 func main() {
+	// Mount a fresh procfs over the host's /proc — sees our PID namespace.
+	// If it fails (e.g. running outside a real container), keep going so the
+	// rest of the diagnostics still print.
+	if err := unix.Mount("proc", "/proc", "proc", 0, ""); err != nil {
+		fmt.Fprintln(os.Stderr, "[payload] mount /proc:", err)
+	}
 	host, _ := os.Hostname()
 	fmt.Println("=== hello from inside the container ===")
 	fmt.Printf("hostname       : %s\n", host)
